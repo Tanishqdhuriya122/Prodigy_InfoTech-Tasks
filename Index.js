@@ -2,6 +2,21 @@ const express = require("express");
 const {v4: uuidv4} = require('uuid');
 const app = express();
 
+const mongoose = require("mongoose");
+require("dotenv").config();
+
+const userSchema = new mongoose.Schema({
+    name: {type: String, required: true},
+    email: {type: String, required: true, unique: true},
+    age: {type: Number, required: true}
+});
+const User = mongoose.model("User", userSchema); 
+
+// connect to MongoDB
+mongoose.connect(process.env.MONGO_URI)
+.then(()=> console.log("Connectes to MongoBD"))
+.catch((err) => console.error("MongoDB connection error:", err));
+
 app.use(express.json());
 
 // In-memory storage for users
@@ -15,57 +30,71 @@ function isValidEmail(email) {
 // -----------Routes----------- //
 
 // create User
-app.post("/api/users",(req,res) => {
-    const {name , email ,age} = req.body;
-    if(!name || !email || age === undefined){
-        return res.status(400).json({error : "Name, email , and age are required."})
-    }
-    if(!isValidEmail(email)){
-        return res.status(400).json({error : "Ivalid eamil format."})
-    }
-    const id = uuidv4();
-    const newUser = {id,name, email , age};
-    users.set(id,newUser);
-    return res.status(200).json({message: "User created ",user: newUser});
+app.post("/api/users", async (req, res) => {
+  try {
+    const { name, email, age } = req.body;
+
+    if (!name || !email || age === undefined)
+      return res.status(400).json({ error: "Name, email, and age are required." });
+
+    const newUser = await User.create({ name, email, age });
+    res.status(201).json({ message: "User created", user: newUser });
+  } catch (err) {
+    console.error(err);
+    if (err.code === 11000)
+      return res.status(400).json({ error: "Email already exists" });
+    res.status(500).json({ error: "Server Error" });
+  }
 });
+
 
 // get all users
-app.get("/api/users",(req,res)=>{
-    return res.json(Array.from(users.values()));
+app.get("/api/users", async (req, res) => {
+  const users = await User.find();
+  res.json(users);
 });
+
 
 // get user by id
-app.get("/api/users/:id", (req,res)=>{
-    const user = users.get(req.params.id);
-    if(!user) return res.status(404).json({error: "User not found."});
-    return res.json(user);
-})
+app.get("/api/users/:id", async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ error: "User not found." });
+    res.json(user);
+  } catch {
+    res.status(400).json({ error: "Invalid user ID" });
+  }
+});
+
 
 // update user (PUT )
-app.put("/api/users/:id",(req,res)=>{
-    const existing = users.get(req.params.id);
-    if(!existing) return res.status(404).json({error: "User not found."});
+app.put("/api/users/:id", async (req, res) => {
+  try {
+    const { name, email, age } = req.body;
+    const user = await User.findByIdAndUpdate(
+      req.params.id,
+      { name, email, age },
+      { new: true, runValidators: true }
+    );
+    if (!user) return res.status(404).json({ error: "User not found." });
+    res.json({ message: "User updated", user });
+  } catch {
+    res.status(400).json({ error: "Invalid user ID or data" });
+  }
+});
 
-    const {name, email, age} = req.body;
-    if(email && !isValidEmail(email)){
-        return res.status(400).json({errror: "Invalid email format."});
-    }
-    const updated = {
-        ...existing,
-        name : name !== undefined ?name : existing.name,
-        email : email !== undefined ? email : existing.email,
-        age : age !== undefined ? age : existing.age
-    };
-    users.set(req.params.id,updated);
-    return res.json({message : "User updated",user: updated});
-})
 
 // delete user
-app.delete("/api/users/:id",  (req,res)=>{
-    if(!users.has(req.params.id)) return res.status(404).json({error : "User not found."});
-    users.delete(req.params.id);
-    return res.json({message : "User deleted"});        
+app.delete("/api/users/:id", async (req, res) => {
+  try {
+    const user = await User.findByIdAndDelete(req.params.id);
+    if (!user) return res.status(404).json({ error: "User not found." });
+    res.json({ message: "User deleted" });
+  } catch {
+    res.status(400).json({ error: "Invalid user ID" });
+  }
 });
+
 
 // generic 404 for other routes
 app.use((req,res)=>{
