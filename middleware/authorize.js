@@ -1,4 +1,3 @@
-// middleware/authorize.js
 const authorize = (...allowedRoles) => {
   return (req, res, next) => {
     const role = req.userRole || (req.user && req.user.role);

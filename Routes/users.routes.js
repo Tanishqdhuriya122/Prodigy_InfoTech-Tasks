@@ -1,13 +1,9 @@
-// routes/users.js
 const express = require("express");
 const router = express.Router();
 const userController = require("../controllers/userController");
 const authenticate = require("../middleware/authenticate");
 const authorize = require("../middleware/authorize");
 
-// Public: create user? (You might want registration to go through /api/auth/register)
-// If you want to allow admin-created users, protect it; otherwise let /api/auth/register handle signups.
-// router.post("/", userController.createUser);   <-- keep if needed
 
 // Protected routes
 router.get("/", authenticate, authorize("admin"), userController.getAllUsers);     // admin only

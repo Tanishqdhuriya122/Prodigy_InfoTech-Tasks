@@ -1,4 +1,3 @@
-// controllers/userController.js
 const User = require("../models/User");
 
 // Get all users (admin only)
@@ -30,7 +29,6 @@ exports.updateUser = async (req, res, next) => {
     }
 
     const { name, email, age } = req.body;
-    // Optionally validate email format here
     const updated = await User.findByIdAndUpdate(
       id,
       { name, email, age },
